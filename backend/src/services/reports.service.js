@@ -69,6 +69,20 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
     };
   }
 
+  function validatePhotoUrl(raw) {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+    const val = String(raw).trim();
+    const isDataImage = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val);
+    const isHttpUrl = /^https?:\/\/.+/i.test(val) && val.length <= 2048;
+    if (!isDataImage && !isHttpUrl) {
+      throw badRequest('invalid_photo', 'La imagen debe ser PNG, JPG o WEBP válida.');
+    }
+    if (val.length > 2_200_000) {
+      throw badRequest('photo_too_large', 'La imagen es demasiado pesada (máximo 1.5 MB).');
+    }
+    return val;
+  }
+
   async function validateReportPayload(body) {
     const type = body.typeCode ? await repos.reportTypes.findByCode(String(body.typeCode)) : null;
     if (!type || !type.isActive) throw badRequest('invalid_type', 'Elige un tipo de reporte válido.');
@@ -76,8 +90,9 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
     const description = requireText(body.description, DESCRIPTION);
     const location = requireText(body.location, LOCATION);
     const contactNote = optionalText(body.contactNote, CONTACT_NOTE);
+    const photoUrl = validatePhotoUrl(body.photoUrl);
     const asDraft = Boolean(body.asDraft);
-    return { type, title, description, location, contactNote, asDraft };
+    return { type, title, description, location, contactNote, photoUrl, asDraft };
   }
 
   return {
@@ -88,7 +103,7 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
     /** Creación con usuario autenticado (puede guardarse como 'borrador' o enviarse como 'reportado', incluso marcándolo como anónimo). */
     async create(actor, body = {}) {
       return changeLog.track(actor, { entity: 'report', action: 'create' }, async () => {
-        const { type, title, description, location, contactNote, asDraft } = await validateReportPayload(body);
+        const { type, title, description, location, contactNote, photoUrl, asDraft } = await validateReportPayload(body);
         const isAnonymous = Boolean(body.isAnonymous);
         const initialStatus = asDraft ? 'borrador' : INITIAL_STATUS;
         const now = clock();
@@ -101,6 +116,7 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
           createdBy: actor.user.id,
           isAnonymous,
           contactNote,
+          photoUrl,
           dueAt: addHours(now, type.slaHours),
           createdAt: now,
         });
@@ -124,7 +140,7 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
 
     /** Creación pública sin sesión iniciada (solicitud anónima o borrador anónimo). */
     async createAnonymous(body = {}) {
-      const { type, title, description, location, contactNote, asDraft } = await validateReportPayload(body);
+      const { type, title, description, location, contactNote, photoUrl, asDraft } = await validateReportPayload(body);
       const initialStatus = asDraft ? 'borrador' : INITIAL_STATUS;
       const now = clock();
       const report = await repos.reports.create({
@@ -136,6 +152,7 @@ export function createReportsService({ repos, ctx, changeLog, notifications, clo
         createdBy: null,
         isAnonymous: true,
         contactNote,
+        photoUrl,
         dueAt: addHours(now, type.slaHours),
         createdAt: now,
       });

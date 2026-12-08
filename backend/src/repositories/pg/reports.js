@@ -7,6 +7,7 @@ const mapReport = (r) =>
     id: r.id, code: r.code, typeCode: r.type_code, title: r.title, description: r.description,
     location: r.location, status: r.status, createdBy: r.created_by,
     isAnonymous: Boolean(r.is_anonymous), contactNote: r.contact_note ?? null,
+    photoUrl: r.photo_url ?? null,
     assigneeId: r.assignee_id, assignedAt: r.assigned_at, dueAt: r.due_at,
     resolvedAt: r.resolved_at, closedAt: r.closed_at,
     createdAt: r.created_at, updatedAt: r.updated_at,
@@ -36,15 +37,15 @@ function reportWhere(f = {}) {
 export function createReportsRepo(pool) {
   const one = async (sql, vals) => mapReport((await pool.query(sql, vals)).rows[0]) ?? null;
   return {
-    async create({ typeCode, title, description, location, status, createdBy, isAnonymous = false, contactNote = null, dueAt, createdAt }) {
+    async create({ typeCode, title, description, location, status, createdBy, isAnonymous = false, contactNote = null, photoUrl = null, dueAt, createdAt }) {
       const codeExpr = status === 'borrador'
         ? "'BORR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6))"
         : "'CA-' || lpad(nextval('report_code_seq')::text, 4, '0')";
       return one(
-        `INSERT INTO reports (code, type_code, title, description, location, status, created_by, is_anonymous, contact_note, due_at, created_at, updated_at)
-         VALUES (${codeExpr}, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        `INSERT INTO reports (code, type_code, title, description, location, status, created_by, is_anonymous, contact_note, photo_url, due_at, created_at, updated_at)
+         VALUES (${codeExpr}, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
          RETURNING *`,
-        [typeCode, title, description, location, status, createdBy ?? null, isAnonymous, contactNote, dueAt, createdAt],
+        [typeCode, title, description, location, status, createdBy ?? null, isAnonymous, contactNote, photoUrl, dueAt, createdAt],
       );
     },
 
@@ -61,7 +62,11 @@ export function createReportsRepo(pool) {
       const total = (await pool.query(`SELECT count(*)::int AS n FROM reports WHERE ${w.sql}`, w.vals)).rows[0].n;
       const page = w.page(filters.limit, filters.offset);
       const { rows } = await pool.query(
-        `SELECT * FROM reports WHERE ${w.sql} ORDER BY created_at DESC, id ${page}`,
+        `SELECT id, code, type_code, title, description, location, status,
+                created_by, is_anonymous, contact_note, NULL AS photo_url,
+                assignee_id, assigned_at, due_at, resolved_at, closed_at,
+                created_at, updated_at
+           FROM reports WHERE ${w.sql} ORDER BY created_at DESC, id ${page}`,
         w.vals,
       );
       return { items: rows.map(mapReport), total };

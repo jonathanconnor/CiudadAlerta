@@ -98,7 +98,7 @@ export function createApp({ config, repos, mailer, geoip, avatars, evidenceFiles
           if (!type.startsWith('application/json')) {
             throw new AppError(415, 'unsupported_media_type', 'Se esperaba contenido application/json.');
           }
-          const buf = await readBody(req, 1_000_000);
+          const buf = await readBody(req, 3_000_000);
           if (buf.length === 0) return {};
           try {
             const value = JSON.parse(buf.toString('utf8'));

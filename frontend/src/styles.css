@@ -863,3 +863,124 @@ body > #root > div:not(.auth-wrap):not(.app-shell):not(.admin) .list-item:hover 
     padding: 0 14px;
   }
 }
+
+/* ── Lista compacta de reportes públicos en Modo Invitado ─────────────────── */
+.guest-report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--panel);
+  border-radius: var(--radius);
+  border: 1px solid #e2e8f0;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.guest-report-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.guest-report-row:last-child {
+  border-bottom: none;
+}
+.guest-report-row:hover {
+  background: #f0fdfa;
+}
+.guest-report-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.guest-report-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guest-report-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.guest-report-top b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.guest-report-thumb {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+}
+.guest-report-arrow {
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 700;
+  flex: none;
+}
+
+/* ── Vista previa y visualización de fotos en reportes ─────────────────────── */
+.photo-preview {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.photo-preview img {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+}
+.report-detail-photo {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  display: block;
+}
+
+/* ── Tarjeta de rastreo con foto a la izquierda y datos a la derecha ──────── */
+.tracked-card {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.tracked-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tracked-right {
+  background: #f8fafc;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+}
+@media (max-width: 720px) {
+  .tracked-card {
+    grid-template-columns: 1fr;
+  }
+}

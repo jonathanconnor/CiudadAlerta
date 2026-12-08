@@ -7,7 +7,14 @@ import { Link } from '../../router.jsx';
 import { IncidentForm, IncidentModal } from './Incidents.jsx';
 import { useAssignees } from './Reports.jsx';
 
-// Ficha de trabajo de un reporte: HU-2.2 (estado e historial), HU-2.3 (responsable), HU-2.4 (aprobación), HU-2.6 (incidencias).
+const PRIORITY_STYLE = {
+  Baja: { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+  Media: { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+  Alta: { bg: '#fff7ed', color: '#c2410c', border: '#fed7aa' },
+  Crítica: { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+};
+
+// Ficha de trabajo de un reporte: HU-2.2 (estado e historial), HU-2.3 (responsable), HU-2.4 (aprobación), HU-2.6 (incidencias) + Asistente IA.
 export default function ReportDetail({ id }) {
   const { can } = useAuth();
   const [data, setData] = useState(null);
@@ -18,6 +25,12 @@ export default function ReportDetail({ id }) {
   const [notice, setNotice] = useState('');
   const [modal, setModal] = useState(null);
   const assignees = useAssignees();
+
+  // Asistente técnico con IA
+  const [aiPlan, setAiPlan] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [copiedPlan, setCopiedPlan] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -34,12 +47,56 @@ export default function ReportDetail({ id }) {
       setIncidents(i.items);
       setError('');
     } catch (e) { setError(e.message); }
-  }, [id]);
-  useEffect(() => { load(); }, [load]);
+  }, [id, can]);
+
+  useEffect(() => {
+    setAiPlan(null);
+    setAiError('');
+    load();
+  }, [load]);
 
   async function act(fn, ok) {
     try { await fn(); setNotice(ok); setError(''); setModal(null); await load(); }
     catch (e) { setError(e.message); setModal(null); }
+  }
+
+  async function handleGeneratePlan() {
+    setAiLoading(true);
+    setAiError('');
+    setCopiedPlan(false);
+    try {
+      const plan = await api.post(`/reports/${encodeURIComponent(id)}/action-plan`, {});
+      setAiPlan(plan);
+    } catch (e) {
+      setAiError(e.message);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function handleCopyPlan() {
+    if (!aiPlan || !data?.report) return;
+    const r = data.report;
+    const text = [
+      `PLAN DE INTERVENCIÓN - #${r.code} (${r.title})`,
+      `Ubicación: ${r.location}`,
+      `Prioridad IA: ${aiPlan.priorityLevel} | Duración est.: ${aiPlan.estimatedDuration}`,
+      `Cuadrilla: ${aiPlan.recommendedCrew}`,
+      ``,
+      `Diagnóstico: ${aiPlan.diagnosis}`,
+      ``,
+      `Pasos de ejecución:`,
+      ...aiPlan.steps.map((s, idx) => `${idx + 1}. ${s}`),
+      ``,
+      `Materiales y herramientas:`,
+      ...aiPlan.materials.map((m) => `- ${m}`),
+      ``,
+      `Medidas de seguridad:`,
+      ...aiPlan.safetyMeasures.map((s) => `- ${s}`),
+    ].join('\n');
+    navigator.clipboard?.writeText(text);
+    setCopiedPlan(true);
+    setTimeout(() => setCopiedPlan(false), 2500);
   }
 
   if (!data) return <><h1>Reporte</h1><Alert>{error}</Alert>{!error && <p className="muted">Cargando…</p>}</>;
@@ -49,6 +106,7 @@ export default function ReportDetail({ id }) {
   const actionable = latest?.status === 'pending'
     ? latest.steps.find((s, i) => s.decision === 'pending' && latest.steps.slice(0, i).filter((p) => p.required).every((p) => p.decision === 'approved'))
     : null;
+  const prioStyle = aiPlan?.priorityLevel ? PRIORITY_STYLE[aiPlan.priorityLevel] ?? PRIORITY_STYLE.Media : null;
 
   return (
     <>
@@ -70,6 +128,12 @@ export default function ReportDetail({ id }) {
             <dt>Responsable</dt><dd>{r.assignee ? `${r.assignee.name} (desde ${fmtDate(r.assignedAt)})` : 'Sin asignar'}</dd>
             {r.resolvedAt && <><dt>Resuelto</dt><dd>{fmtDate(r.resolvedAt)}</dd></>}
           </dl>
+          {r.photoUrl && (
+            <div style={{ marginTop: 14 }}>
+              <div className="muted" style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', marginBottom: 6 }}>Foto adjunta</div>
+              <img src={r.photoUrl} alt={r.title} className="report-detail-photo" />
+            </div>
+          )}
         </section>
 
         <section className="card stack">
@@ -90,6 +154,94 @@ export default function ReportDetail({ id }) {
           {can('bitacora', 'read') && <Link to={`/admin/bitacora?report=${r.code}`}>Ver en la bitácora →</Link>}
         </section>
       </div>
+
+      <section className="card stack" style={{ marginTop: 16 }}>
+        <div className="row-between">
+          <div>
+            <h2 className="h2" style={{ margin: 0 }}>✨ Asistente técnico con IA</h2>
+            <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+              Genera cuadrilla recomendada, materiales, pasos de reparación y protocolos de seguridad{r.photoUrl ? ' analizando también la fotografía adjunta' : ''}.
+            </p>
+          </div>
+          <div className="row">
+            {aiPlan && (
+              <button type="button" className="btn ghost sm" onClick={handleCopyPlan}>
+                {copiedPlan ? '✓ Copiado' : 'Copiar orden'}
+              </button>
+            )}
+            <button type="button" className="btn sm" disabled={aiLoading} onClick={handleGeneratePlan}>
+              {aiLoading ? 'Analizando caso…' : aiPlan ? 'Regenerar plan' : 'Sugerir plan de acción con IA'}
+            </button>
+          </div>
+        </div>
+
+        <Alert>{aiError}</Alert>
+
+        {aiPlan && (
+          <div className="stack" style={{ marginTop: 4 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 10,
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: prioStyle.bg,
+                border: `1px solid ${prioStyle.border}`,
+                color: prioStyle.color,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Cuadrilla recomendada</div>
+                <strong style={{ fontSize: 15 }}>{aiPlan.recommendedCrew}</strong>
+              </div>
+              <div style={{ display: 'flex', gap: 16, fontSize: 13 }}>
+                <span>Prioridad: <b>{aiPlan.priorityLevel}</b></span>
+                <span>Tiempo est.: <b>{aiPlan.estimatedDuration}</b></span>
+              </div>
+            </div>
+
+            {aiPlan.diagnosis && (
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 13.5 }}>
+                <b>Diagnóstico técnico:</b> {aiPlan.diagnosis}
+              </div>
+            )}
+
+            <div className="grid-2">
+              <div style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Pasos de ejecución en campo</h3>
+                <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13.5 }}>
+                  {aiPlan.steps.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="stack">
+                <div style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Herramientas y materiales</h3>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13.5 }}>
+                    {aiPlan.materials.map((mat, idx) => (
+                      <li key={idx}>{mat}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div style={{ padding: '12px 14px', borderRadius: 12, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>⚠️ Seguridad y prevención</h3>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+                    {aiPlan.safetyMeasures.map((sec, idx) => (
+                      <li key={idx}>{sec}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="card stack" style={{ marginTop: 16 }}>
         <div className="row-between">

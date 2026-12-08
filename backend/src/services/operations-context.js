@@ -75,6 +75,7 @@ export function createOpsContext({ repos, clock = () => new Date() }) {
         statusLabel: statusLabel(r.status),
         isAnonymous: isAnon,
         contactNote: staff ? (r.contactNote ?? null) : null,
+        photoUrl: r.photoUrl ?? null,
         createdBy: isAnon
           ? { id: null, name: 'Anónimo' }
           : { id: r.createdBy, name: names.get(r.createdBy) ?? null },

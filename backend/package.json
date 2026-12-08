@@ -7,7 +7,7 @@
   "engines": { "node": ">=22.9" },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --env-file-if-exists=../.env --watch src/server.js",
+   "dev": "node --env-file-if-exists=../.env --watch-path=src src/server.js",
     "db:migrate": "node --env-file-if-exists=../.env src/db/cli.js migrate",
     "db:seed": "node --env-file-if-exists=../.env src/db/cli.js seed",
     "db:setup": "node --env-file-if-exists=../.env src/db/cli.js setup",
