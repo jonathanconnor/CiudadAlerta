@@ -1,6 +1,28 @@
 import { useState } from 'react';
 
-function formatDominicanAddress(data, lat, lon) {
+function cleanParts(parts) {
+  return parts
+    .map((p) => String(p ?? '').trim())
+    .filter(Boolean)
+    .filter((item, idx, arr) => idx === 0 || item.toLowerCase() !== arr[idx - 1].toLowerCase())
+    .join(', ');
+}
+
+function formatBigDataCloudAddress(data) {
+  const locality = data?.locality || '';
+  const city = data?.city || '';
+  const admin = data?.localityInfo?.administrative ?? [];
+
+  // Busca el sector/barrio más específico dentro de la jerarquía administrativa
+  const neighborhood =
+    admin
+      .filter((a) => a?.name && a.name !== locality && a.name !== city && a.adminLevel >= 8)
+      .sort((a, b) => (b.adminLevel || 0) - (a.adminLevel || 0))[0]?.name || '';
+
+  return cleanParts([neighborhood, locality, city]);
+}
+
+function formatNominatimAddress(data) {
   const addr = data?.address ?? {};
   const street =
     addr.road ||
@@ -26,17 +48,23 @@ function formatDominicanAddress(data, lat, lon) {
     '';
 
   const line1 = [street, house].filter(Boolean).join(' ').trim();
-  const parts = [line1, neighborhood, city].filter(Boolean);
+  const formatted = cleanParts([line1, neighborhood, city]);
 
-  if (parts.length > 0) {
-    return parts.filter((item, idx) => idx === 0 || item.toLowerCase() !== parts[idx - 1].toLowerCase()).join(', ');
-  }
-
+  if (formatted) return formatted;
   if (data?.display_name) {
     return data.display_name.split(',').slice(0, 3).join(',').trim();
   }
+  return '';
+}
 
-  return `Ubicación GPS (${lat.toFixed(5)}, ${lon.toFixed(5)})`;
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function useGeolocation() {
@@ -63,21 +91,34 @@ export function useGeolocation() {
 
       const { latitude, longitude } = position.coords;
 
+      // 1. Proveedor principal (rápido y estable en iOS/Android y producción)
       try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&accept-language=es`;
-        const res = await fetch(url, {
-          headers: { Accept: 'application/json' },
-        });
+        const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&localityLanguage=es`;
+        const res = await fetchWithTimeout(bdcUrl, { headers: { Accept: 'application/json' } }, 5000);
         if (res.ok) {
           const data = await res.json();
-          return {
-            address: formatDominicanAddress(data, latitude, longitude),
-            lat: latitude,
-            lon: longitude,
-          };
+          const address = formatBigDataCloudAddress(data);
+          if (address) {
+            return { address, lat: latitude, lon: longitude };
+          }
         }
       } catch {
-        // Fallback a coordenadas si falla la geocodificación inversa
+        // Pasa al segundo proveedor si falla
+      }
+
+      // 2. Proveedor de respaldo (OpenStreetMap Nominatim con calle exacta)
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&accept-language=es`;
+        const res = await fetchWithTimeout(nomUrl, { headers: { Accept: 'application/json' } }, 5000);
+        if (res.ok) {
+          const data = await res.json();
+          const address = formatNominatimAddress(data);
+          if (address) {
+            return { address, lat: latitude, lon: longitude };
+          }
+        }
+      } catch {
+        // Fallback final a coordenadas si ambos fallan
       }
 
       return {
