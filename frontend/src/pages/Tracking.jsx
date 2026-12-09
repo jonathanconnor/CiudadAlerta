@@ -52,13 +52,20 @@ export default function Tracking({ id, isNew }) {
         <div className="stack">
           <div className="card stack">
             <div className="row-between">
-              <b style={{ fontSize: 17 }}>{typeIcon(r.typeCode)} {r.title}</b>
+              <b style={{ fontSize: 17, lineHeight: 1.35 }}>{typeIcon(r.typeCode)} {r.title}</b>
             </div>
             <div><StatusChip report={r} /></div>
-            <dl className="review">
+
+            {r.photoUrl && (
+              <a href={r.photoUrl} target="_blank" rel="noreferrer" title="Ver fotografía en tamaño completo">
+                <img src={r.photoUrl} alt={r.title} className="report-detail-photo" />
+              </a>
+            )}
+
+            <dl className="review review-stacked">
               <dt>Categoría</dt><dd>{r.typeName}</dd>
               <dt>Ubicación</dt><dd>{r.location}</dd>
-              <dt>Descripción</dt><dd>{r.description}</dd>
+              <dt>Descripción</dt><dd style={{ lineHeight: 1.55 }}>{r.description}</dd>
               <dt>Autor</dt><dd>{r.createdBy.name}</dd>
               <dt>Fecha</dt><dd>{fmtDate(r.createdAt)}</dd>
               {!r.closedAt && r.status !== 'borrador' && <><dt>Fecha límite de atención</dt><dd>{fmtDate(r.dueAt)}</dd></>}

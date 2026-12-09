@@ -52,7 +52,11 @@ export default function Home() {
 export function ReportRow({ r }) {
   return (
     <Link to={`/seguimiento?id=${r.code}`} className="list-item">
-      <span className="thumb" aria-hidden="true">{typeIcon(r.typeCode)}</span>
+      {r.photoUrl ? (
+        <img src={r.photoUrl} alt={r.title} className="thumb-img" />
+      ) : (
+        <span className="thumb" aria-hidden="true">{typeIcon(r.typeCode)}</span>
+      )}
       <span className="grow">
         <b>{r.title}</b>
         <small className="muted">{r.location} · {timeAgo(r.createdAt)}</small>

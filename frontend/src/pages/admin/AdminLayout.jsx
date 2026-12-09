@@ -48,12 +48,47 @@ const GROUPS = [
 export default function AdminLayout({ path, children }) {
   const { session, can, logout } = useAuth();
   const [unread, setUnread] = useState(0);
-  useEffect(() => { api.get('/notifications?limit=1').then((r) => setUnread(r.unread)).catch(() => {}); }, [path]);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    api.get('/notifications?limit=1').then((r) => setUnread(r.unread)).catch(() => {});
+  }, [path]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [path]);
 
   return (
     <div className="admin">
-      <aside className="sidebar">
+      <header className="admin-mobile-bar">
         <div className="brand">◉ CiudadAlerta</div>
+        <button
+          type="button"
+          className="hamburger-btn"
+          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          {menuOpen ? '✕' : '☰'}
+          {!menuOpen && unread > 0 && <span className="hamburger-dot" />}
+        </button>
+      </header>
+
+      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
+
+      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
+        <div className="sidebar-top">
+          <div className="brand">◉ CiudadAlerta</div>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            aria-label="Cerrar menú"
+            onClick={() => setMenuOpen(false)}
+          >
+            ✕
+          </button>
+        </div>
+
         {GROUPS.map((g) => {
           const visible = g.items.filter((i) => !i.module || can(i.module, 'read'));
           if (!visible.length) return null;
@@ -61,7 +96,12 @@ export default function AdminLayout({ path, children }) {
             <React.Fragment key={g.title}>
               <div className="nav-group">{g.title}</div>
               {visible.map((i) => (
-                <Link key={i.to} to={i.to} className={path === i.to || i.also?.includes(path) ? 'active' : ''}>
+                <Link
+                  key={i.to}
+                  to={i.to}
+                  className={path === i.to || i.also?.includes(path) ? 'active' : ''}
+                  onClick={() => setMenuOpen(false)}
+                >
                   {i.label}{i.badge && unread > 0 && <span className="badge">{unread}</span>}
                 </Link>
               ))}
@@ -70,7 +110,7 @@ export default function AdminLayout({ path, children }) {
         })}
         <div className="spacer" />
         <div className="who">{session.user.fullName}<br />{session.role.name}</div>
-        <a onClick={async () => { await logout(); navigate('/login'); }}>Cerrar sesión</a>
+        <a onClick={async () => { setMenuOpen(false); await logout(); navigate('/login'); }}>Cerrar sesión</a>
       </aside>
       <main className="admin-main">{children}</main>
     </div>

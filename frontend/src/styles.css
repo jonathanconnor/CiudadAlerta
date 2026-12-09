@@ -984,3 +984,200 @@ body > #root > div:not(.auth-wrap):not(.app-shell):not(.admin) .list-item:hover 
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Mejoras Responsive Móvil + Menú Hamburguesa + Miniaturas ───────────── */
+
+/* Miniatura real en ReportRow (Inicio y Mis reportes) */
+.thumb-img {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+}
+
+/* Detalle apilado para textos largos en Seguimiento */
+.app-shell .review.review-stacked {
+  grid-template-columns: 1fr;
+  gap: 3px;
+}
+.app-shell .review.review-stacked dt {
+  margin-top: 10px;
+}
+.app-shell .review.review-stacked dt:first-child {
+  margin-top: 0;
+}
+.app-shell .review.review-stacked dd {
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+/* Elementos del menú hamburguesa ocultos en escritorio */
+.admin-mobile-bar,
+.sidebar-close-btn,
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  /* Barra superior fija del panel admin en móvil */
+  .admin {
+    grid-template-columns: 1fr;
+  }
+  .admin-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 16px;
+    background: linear-gradient(135deg, #090d16 0%, #111827 100%);
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  }
+  .admin-mobile-bar .brand {
+    color: #ffffff;
+    font-size: 19px;
+  }
+  .hamburger-btn {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 20px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .hamburger-btn:active {
+    background: rgba(20, 184, 166, 0.25);
+    border-color: #14b8a6;
+  }
+  .hamburger-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--danger);
+    border: 2px solid #0f172a;
+  }
+
+  /* Fondo oscuro al abrir el menú */
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.58);
+    z-index: 39;
+    backdrop-filter: blur(2px);
+  }
+
+  /* Cajón lateral desplegable (Drawer) */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(295px, 84vw);
+    z-index: 40;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    overflow-y: auto;
+    padding: 18px 14px 28px;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.45);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sidebar-top .brand {
+    border-bottom: 0;
+    margin-bottom: 0;
+    padding: 0;
+  }
+  .sidebar-close-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.07);
+    color: #cbd5e1;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .sidebar .nav-group {
+    display: block;
+  }
+  .sidebar .spacer {
+    display: block;
+    min-height: 16px;
+  }
+
+  /* Ajuste de contenedores, filtros y tablas en pantalla móvil */
+  .admin-main {
+    padding: 16px 12px 32px;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .admin-main > .row-between:first-child {
+    padding: 16px 18px;
+    border-radius: 14px;
+  }
+  .admin-main > .row-between:first-child h1 {
+    font-size: 21px;
+  }
+  .toolbar {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 12px;
+  }
+  .toolbar .field input,
+  .toolbar .field select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 10px;
+  }
+  td.actions {
+    min-width: auto;
+    white-space: nowrap;
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .app-body {
+    padding: 16px 14px 92px;
+  }
+  .card {
+    padding: 16px;
+  }
+}
