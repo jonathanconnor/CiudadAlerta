@@ -13,7 +13,6 @@ function formatBigDataCloudAddress(data) {
   const city = data?.city || '';
   const admin = data?.localityInfo?.administrative ?? [];
 
-  // Busca el sector/barrio más específico dentro de la jerarquía administrativa
   const neighborhood =
     admin
       .filter((a) => a?.name && a.name !== locality && a.name !== city && a.adminLevel >= 8)
@@ -24,22 +23,41 @@ function formatBigDataCloudAddress(data) {
 
 function formatNominatimAddress(data) {
   const addr = data?.address ?? {};
+
+  // Extrae cualquier tipo de calle, avenida, callejón o vía mapeada en RD
   const street =
     addr.road ||
     addr.pedestrian ||
     addr.footway ||
     addr.residential ||
+    addr.living_street ||
+    addr.unclassified ||
+    addr.tertiary ||
+    addr.secondary ||
+    addr.primary ||
     addr.highway ||
     '';
+
   const house = addr.house_number ? `#${addr.house_number}` : '';
+
+  // Punto de referencia inmediato (esquina, comercio, escuela, parada, residencial)
+  const landmark =
+    addr.amenity ||
+    addr.shop ||
+    addr.building ||
+    addr.leisure ||
+    (data?.name && data.name !== street ? data.name : '');
+
   const neighborhood =
     addr.suburb ||
     addr.neighbourhood ||
     addr.quarter ||
+    addr.hamlet ||
     addr.city_district ||
     addr.village ||
     addr.town ||
     '';
+
   const city =
     addr.city ||
     addr.municipality ||
@@ -47,17 +65,22 @@ function formatNominatimAddress(data) {
     addr.state ||
     '';
 
-  const line1 = [street, house].filter(Boolean).join(' ').trim();
-  const formatted = cleanParts([line1, neighborhood, city]);
+  const streetLine = [street, house].filter(Boolean).join(' ').trim();
+  const streetWithRef =
+    streetLine && landmark && landmark.toLowerCase() !== streetLine.toLowerCase()
+      ? `${streetLine} (cerca de ${landmark})`
+      : streetLine || landmark;
+
+  const formatted = cleanParts([streetWithRef, neighborhood, city]);
 
   if (formatted) return formatted;
   if (data?.display_name) {
-    return data.display_name.split(',').slice(0, 3).join(',').trim();
+    return data.display_name.split(',').slice(0, 4).join(',').trim();
   }
   return '';
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -85,34 +108,34 @@ export function useGeolocation() {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
           timeout: 12000,
-          maximumAge: 30000,
+          maximumAge: 0, // Fuerza lectura GPS fresca en lugar de caché vieja
         });
       });
 
       const { latitude, longitude } = position.coords;
 
-      // 1. Proveedor principal (rápido y estable en iOS/Android y producción)
+      // 1. Proveedor principal: Nominatim con zoom=18 para detectar calle/esquina exacta + sector
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&zoom=18&addressdetails=1&accept-language=es`;
+        const res = await fetchWithTimeout(nomUrl, { headers: { Accept: 'application/json' } }, 5500);
+        if (res.ok) {
+          const data = await res.json();
+          const address = formatNominatimAddress(data);
+          if (address) {
+            return { address, lat: latitude, lon: longitude };
+          }
+        }
+      } catch {
+        // Pasa al respaldo si Nominatim tarda o falla
+      }
+
+      // 2. Proveedor de respaldo: BigDataCloud (distrito/municipio)
       try {
         const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&localityLanguage=es`;
         const res = await fetchWithTimeout(bdcUrl, { headers: { Accept: 'application/json' } }, 5000);
         if (res.ok) {
           const data = await res.json();
           const address = formatBigDataCloudAddress(data);
-          if (address) {
-            return { address, lat: latitude, lon: longitude };
-          }
-        }
-      } catch {
-        // Pasa al segundo proveedor si falla
-      }
-
-      // 2. Proveedor de respaldo (OpenStreetMap Nominatim con calle exacta)
-      try {
-        const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&accept-language=es`;
-        const res = await fetchWithTimeout(nomUrl, { headers: { Accept: 'application/json' } }, 5000);
-        if (res.ok) {
-          const data = await res.json();
-          const address = formatNominatimAddress(data);
           if (address) {
             return { address, lat: latitude, lon: longitude };
           }
